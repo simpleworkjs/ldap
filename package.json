@@ -6,11 +6,37 @@
   "scripts": {
     "test": "node --test"
   },
-  "keywords": ["ldap", "ldapts", "rfc4515", "rfc4514", "escape"],
+  "keywords": [
+    "ldap",
+    "ldapts",
+    "rfc4515",
+    "rfc4514",
+    "escape"
+  ],
   "license": "MIT",
-  "engines": { "node": ">=18.0.0" },
-  "files": ["index.js", "lib/", "README.md", "CHANGELOG.md", "LICENSE"],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "dependencies": {
     "ldapts": "^8.1.8"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/simpleworkjs/ldap.git"
+  },
+  "homepage": "https://github.com/simpleworkjs/ldap#readme",
+  "bugs": {
+    "url": "https://github.com/simpleworkjs/ldap/issues"
+  },
+  "author": "William Mantly <william@mantly.vip> (https://william.mantly.vip)",
+  "publishConfig": {
+    "access": "public"
   }
 }
