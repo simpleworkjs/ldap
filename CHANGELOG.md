@@ -2,6 +2,11 @@
 
 Follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] — 2026-07-27
+
+### Fixed
+- **`addSshKey` threw `ObjectClassViolationError` (LDAP code `0x41`) on accounts predating the `ldapPublicKey` auxiliary objectClass** — e.g. a bootstrap admin created before a consuming app added that objectClass to its user-creation entry. `addSshKey` now adds `ldapPublicKey` to the entry's `objectClass` first (ignoring `TypeOrValueExistsError` if it's already present) before writing `sshPublicKey`, the same pattern sso-manager-node's own `dateOfBirth`/`theta42Person` handling already used.
+
 ## [1.0.0] — 2026-07-25
 
 Initial release. The shared ldapts connection + read-query + escaping surface for the theta42 apps, extracted from sso-manager-node and jump-host (and adopted by proxy to close a filter-injection gap).

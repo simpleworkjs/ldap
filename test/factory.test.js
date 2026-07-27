@@ -6,13 +6,17 @@ const { createLdapClient } = require('..');
 
 // Fake ldapts Client + Change + Attribute so the read queries are unit-testable
 // without a directory (or even the ldapts package installed).
-function fakes({ searchEntries = [], modifyOk = true, modifyError = null } = {}) {
+function fakes({ searchEntries = [], modifyOk = true, modifyError = null, modifyImpl = null } = {}) {
 	const calls = { search: [], modify: [], bind: [] };
 	class FakeClient {
 		constructor(opts) { this.opts = opts; }
 		async bind(dn, pw) { calls.bind.push([dn, pw]); }
 		async search(base, opts) { calls.search.push([base, opts]); return { searchEntries }; }
-		async modify(dn, changes) { calls.modify.push([dn, changes]); if (!modifyOk) throw modifyError || new Error('modify failed'); }
+		async modify(dn, changes) {
+			calls.modify.push([dn, changes]);
+			if (modifyImpl) return modifyImpl();
+			if (!modifyOk) throw modifyError || new Error('modify failed');
+		}
 		async unbind() {}
 	}
 	class FakeChange { constructor(o) { this.o = o; } }
@@ -99,15 +103,34 @@ test('checkPassword returns false for an empty password without binding', async 
 	assert.equal(bound, false, 'must not attempt a bind with an empty password');
 });
 
-test('addSshKey issues an add modify and is idempotent on TypeOrValueExists', async () => {
+test('addSshKey ensures the ldapPublicKey objectClass, then issues an add modify, idempotent on TypeOrValueExists', async () => {
 	const { Client, Change, Attribute, calls } = fakes();
 	const ldap = createLdapClient(CONF, { Client, Change, Attribute });
 	await ldap.addSshKey('uid=alice,ou=people', 'ssh-ed25519 AAAA');
-	assert.equal(calls.modify.length, 1);
+	assert.equal(calls.modify.length, 2);
 	assert.equal(calls.modify[0][0], 'uid=alice,ou=people');
 	assert.equal(calls.modify[0][1][0].o.operation, 'add');
-	assert.equal(calls.modify[0][1][0].o.modification.o.type, 'sshPublicKey');
-	assert.deepEqual(calls.modify[0][1][0].o.modification.o.values, ['ssh-ed25519 AAAA']);
+	assert.equal(calls.modify[0][1][0].o.modification.o.type, 'objectClass');
+	assert.deepEqual(calls.modify[0][1][0].o.modification.o.values, ['ldapPublicKey']);
+	assert.equal(calls.modify[1][0], 'uid=alice,ou=people');
+	assert.equal(calls.modify[1][1][0].o.operation, 'add');
+	assert.equal(calls.modify[1][1][0].o.modification.o.type, 'sshPublicKey');
+	assert.deepEqual(calls.modify[1][1][0].o.modification.o.values, ['ssh-ed25519 AAAA']);
+});
+
+test('addSshKey proceeds to sshPublicKey even if the objectClass already exists', async () => {
+	const err = new Error('dup'); err.name = 'TypeOrValueExistsError';
+	let call = 0;
+	const { Client, Change, Attribute, calls } = fakes({
+		modifyImpl: async () => {
+			call++;
+			if (call === 1) throw err; // objectClass add: already present
+		},
+	});
+	const ldap = createLdapClient(CONF, { Client, Change, Attribute });
+	await ldap.addSshKey('uid=alice,ou=people', 'ssh-ed25519 AAAA');
+	assert.equal(calls.modify.length, 2);
+	assert.equal(calls.modify[1][1][0].o.modification.o.type, 'sshPublicKey');
 });
 
 test('addSshKey swallows TypeOrValueExistsError (key already present)', async () => {
