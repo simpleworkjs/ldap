@@ -1,6 +1,6 @@
 {
   "name": "@simpleworkjs/ldap",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Shared ldapts client + read queries + RFC 4515/4514 escaping for the theta42 apps.",
   "main": "index.js",
   "scripts": {
