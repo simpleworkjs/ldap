@@ -27,8 +27,28 @@ test('makeClient passes url and forwards tlsOptions as-is (no weakening default)
 test('makeClient preserves an explicit tlsOptions', () => {
 	const { Fakeclient } = fakeClient();
 	const tls = { rejectUnauthorized: true, ca: '...' };
-	const client = makeClient({ url: 'ldap://x', tlsOptions: tls }, { Client: Fakeclient });
+	// ldaps://, not ldap:// — see the guard test below for why pairing
+	// tlsOptions with a plain ldap:// URL is rejected instead of silently
+	// producing a connection ldapts will drop.
+	const client = makeClient({ url: 'ldaps://x', tlsOptions: tls }, { Client: Fakeclient });
 	assert.equal(client.opts.tlsOptions, tls);
+});
+
+test('makeClient rejects tlsOptions paired with a plain ldap:// URL', () => {
+	const { Fakeclient } = fakeClient();
+	assert.throws(
+		() => makeClient({ url: 'ldap://x:389', tlsOptions: { rejectUnauthorized: false } }, { Client: Fakeclient }),
+		/implicit TLS/
+	);
+});
+
+test('makeClient allows tlsOptions with every key undefined against a plain ldap:// URL', () => {
+	// { rejectUnauthorized: ldapConf.tlsOptions || {...} } style defaults can
+	// end up passing an object that's present but empty/all-undefined —
+	// that's not a real TLS request, so it must not trip the guard.
+	const { Fakeclient } = fakeClient();
+	const client = makeClient({ url: 'ldap://x:389', tlsOptions: { rejectUnauthorized: undefined } }, { Client: Fakeclient });
+	assert.equal(client.opts.url, 'ldap://x:389');
 });
 
 test('withClient admin-binds, runs fn, and always unbinds', async () => {
